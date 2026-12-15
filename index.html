@@ -1575,11 +1575,11 @@
         const timeTop = posterTimeSection.getBoundingClientRect().top;
 
         if (mapTop <= midpoint) {
-          setActiveNavTab(openMapNavBtn, false);
+          setActiveNavTab(openMapNavBtn);
         } else if (timeTop <= midpoint) {
-          setActiveNavTab(openDetailsBtn, false);
+          setActiveNavTab(openDetailsBtn);
         } else {
-          setActiveNavTab(navTabPoster, false);
+          setActiveNavTab(navTabPoster);
         }
       }, { passive: true });
 
