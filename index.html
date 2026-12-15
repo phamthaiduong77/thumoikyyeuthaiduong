@@ -1550,22 +1550,80 @@
         setNavIndicatorPosition(getNavTabPosition(activeBtn));
       });
 
-      function scrollToPosterSection(targetEl, tabBtn) {
+      let scrollFrameId = null;
+      let scrollAnimationId = 0;
+
+      function cancelPageScroll() {
+        scrollAnimationId += 1;
+        if (scrollFrameId !== null) {
+          cancelAnimationFrame(scrollFrameId);
+          scrollFrameId = null;
+        }
+      }
+
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((eventName) => {
+        window.addEventListener(eventName, cancelPageScroll, { passive: true });
+      });
+
+      function scrollPageTo(targetY) {
+        cancelPageScroll();
+        const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const destinationY = Math.max(0, Math.min(targetY, maxScrollY));
+        const startY = window.scrollY;
+        const distance = destinationY - startY;
+        const prefersReducedMotion = window.matchMedia
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (prefersReducedMotion || Math.abs(distance) < 1) {
+          window.scrollTo(0, destinationY);
+          return;
+        }
+
+        const duration = Math.min(850, Math.max(560, Math.abs(distance) * 0.55));
+        const animationId = scrollAnimationId;
+        let startTime = null;
+
+        function animateScroll(timestamp) {
+          if (animationId !== scrollAnimationId) return;
+          if (startTime === null) startTime = timestamp;
+
+          const progress = Math.min((timestamp - startTime) / duration, 1);
+          const easedProgress = (1 - Math.cos(Math.PI * progress)) / 2;
+          window.scrollTo(0, startY + distance * easedProgress);
+
+          if (progress < 1) {
+            scrollFrameId = requestAnimationFrame(animateScroll);
+          } else {
+            scrollFrameId = null;
+          }
+        }
+
+        scrollFrameId = requestAnimationFrame(animateScroll);
+      }
+
+      function scrollToPosterSection(targetEl, tabBtn, block = 'start') {
         if (!targetEl) return;
         setActiveNavTab(tabBtn);
-        targetEl.scrollIntoView({ block: 'start' });
+        const rect = targetEl.getBoundingClientRect();
+        const styles = window.getComputedStyle(targetEl);
+        const marginTop = parseFloat(styles.scrollMarginTop) || 0;
+        const marginBottom = parseFloat(styles.scrollMarginBottom) || 0;
+        const targetY = block === 'center'
+          ? window.scrollY + rect.top + rect.height / 2 + (marginBottom - marginTop) / 2 - window.innerHeight / 2
+          : window.scrollY + rect.top - marginTop;
+        scrollPageTo(targetY);
       }
 
       navTabPoster.addEventListener('click', () => {
         setActiveNavTab(navTabPoster);
-        window.scrollTo(0, 0);
+        scrollPageTo(0);
       });
 
-      openDetailsBtn.addEventListener('click', () => scrollToPosterSection(posterTimeSection, openDetailsBtn));
+      openDetailsBtn.addEventListener('click', () => scrollToPosterSection(posterTimeSection, openDetailsBtn, 'center'));
       openMapNavBtn.addEventListener('click', () => scrollToPosterSection(posterMapSection, openMapNavBtn));
       scrollTopPosterBtn.addEventListener('click', () => {
         setActiveNavTab(navTabPoster);
-        window.scrollTo(0, 0);
+        scrollPageTo(0);
       });
 
       window.addEventListener('scroll', () => {
