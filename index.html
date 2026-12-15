@@ -1145,12 +1145,50 @@
         };
       }
 
-      function placePuzzlePiece(pieceIdx) {
+      function finalizePuzzlePiece(pieceIdx, pieceEl, slotEl) {
+        placedSet.add(pieceIdx);
+        pieceEl.classList.remove('is-flying', 'is-dragging');
+        pieceEl.classList.add('hidden');
+        slotEl.classList.add('slot-completed');
+
+        const group = document.createElementNS(SVG_NS, 'g');
+        group.setAttribute('class', 'placed-piece-anim');
+
+        const clippedArt = document.createElementNS(SVG_NS, 'g');
+        clippedArt.setAttribute('clip-path', `url(#clip-piece-${pieceIdx})`);
+
+        const artUse = document.createElementNS(SVG_NS, 'use');
+        artUse.setAttribute('href', '#full-puzzle-artwork');
+        clippedArt.appendChild(artUse);
+
+        const outlineUse = document.createElementNS(SVG_NS, 'use');
+        outlineUse.setAttribute('href', `#jigsaw-path-${pieceIdx}`);
+        outlineUse.setAttribute('fill', 'none');
+        outlineUse.setAttribute('stroke', 'rgba(255, 255, 255, 0.92)');
+        outlineUse.setAttribute('stroke-width', '1.3');
+        outlineUse.setAttribute('class', 'placed-piece-border');
+
+        group.appendChild(clippedArt);
+        group.appendChild(outlineUse);
+        placedPiecesLayer.appendChild(group);
+
+        updatePuzzleProgressUI();
+        if (placedSet.size === TOTAL_PIECES) {
+          completePuzzle();
+        }
+      }
+
+      function placePuzzlePiece(pieceIdx, animate = true) {
         if (placedSet.has(pieceIdx) || flyingSet.has(pieceIdx) || puzzleStage !== 'solving') return;
 
         const pieceEl = document.querySelector(`.puzzle-piece-item[data-piece="${pieceIdx}"]`);
         const slotEl = document.querySelector(`.tray-slot[data-slot="${pieceIdx}"]`);
         if (!pieceEl || !slotEl) return;
+
+        if (!animate) {
+          finalizePuzzlePiece(pieceIdx, pieceEl, slotEl);
+          return;
+        }
 
         const startRect = pieceEl.getBoundingClientRect();
         const boardRect = puzzleBoardSvg.getBoundingClientRect();
@@ -1227,37 +1265,7 @@
         flight.onfinish = () => {
           flyer.remove();
           flyingSet.delete(pieceIdx);
-          placedSet.add(pieceIdx);
-          pieceEl.classList.remove('is-flying', 'is-dragging');
-          pieceEl.classList.add('hidden');
-          slotEl.classList.add('slot-completed');
-
-          const group = document.createElementNS(SVG_NS, 'g');
-          group.setAttribute('class', 'placed-piece-anim');
-
-          const clippedArt = document.createElementNS(SVG_NS, 'g');
-          clippedArt.setAttribute('clip-path', `url(#clip-piece-${pieceIdx})`);
-
-          const artUse = document.createElementNS(SVG_NS, 'use');
-          artUse.setAttribute('href', '#full-puzzle-artwork');
-          clippedArt.appendChild(artUse);
-
-          const outlineUse = document.createElementNS(SVG_NS, 'use');
-          outlineUse.setAttribute('href', `#jigsaw-path-${pieceIdx}`);
-          outlineUse.setAttribute('fill', 'none');
-          outlineUse.setAttribute('stroke', 'rgba(255, 255, 255, 0.92)');
-          outlineUse.setAttribute('stroke-width', '1.3');
-          outlineUse.setAttribute('class', 'placed-piece-border');
-
-          group.appendChild(clippedArt);
-          group.appendChild(outlineUse);
-          placedPiecesLayer.appendChild(group);
-
-          updatePuzzleProgressUI();
-
-          if (placedSet.size === TOTAL_PIECES) {
-            completePuzzle();
-          }
+          finalizePuzzlePiece(pieceIdx, pieceEl, slotEl);
         };
         flight.oncancel = () => {
           flyer.remove();
@@ -1351,7 +1359,7 @@
           resetItemPosition();
 
           if (matched) {
-            placePuzzlePiece(pieceIdx);
+            placePuzzlePiece(pieceIdx, false);
           }
         }
 
@@ -1483,7 +1491,7 @@
         navLiquidIndicator.style.transform = `translateX(${position.x}px)`;
       }
 
-      function setActiveNavTab(activeBtn, animate = true) {
+      function setActiveNavTab(activeBtn, animate = true, duration = 420) {
         if (!activeBtn) return;
         if (!animate && navIndicatorAnimation) {
           navIndicatorAnimation.cancel();
@@ -1527,8 +1535,8 @@
             { transform: `translateX(${target.x}px)`, width: `${target.width}px` }
           ],
           {
-            duration: 720,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            duration,
+            easing: 'cubic-bezier(0.42, 0, 0.58, 1)',
             fill: 'forwards'
           }
         );
@@ -1552,6 +1560,7 @@
 
       let scrollFrameId = null;
       let scrollAnimationId = 0;
+      let isProgrammaticPageScroll = false;
 
       function cancelPageScroll() {
         scrollAnimationId += 1;
@@ -1559,13 +1568,14 @@
           cancelAnimationFrame(scrollFrameId);
           scrollFrameId = null;
         }
+        isProgrammaticPageScroll = false;
       }
 
       ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((eventName) => {
         window.addEventListener(eventName, cancelPageScroll, { passive: true });
       });
 
-      function scrollPageTo(targetY) {
+      function scrollPageTo(targetY, activeBtn) {
         cancelPageScroll();
         const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         const destinationY = Math.max(0, Math.min(targetY, maxScrollY));
@@ -1576,12 +1586,15 @@
 
         if (prefersReducedMotion || Math.abs(distance) < 1) {
           window.scrollTo(0, destinationY);
+          if (activeBtn) setActiveNavTab(activeBtn, false);
           return;
         }
 
         const duration = Math.min(850, Math.max(560, Math.abs(distance) * 0.55));
         const animationId = scrollAnimationId;
         let startTime = null;
+        isProgrammaticPageScroll = true;
+        if (activeBtn) setActiveNavTab(activeBtn, true, duration);
 
         function animateScroll(timestamp) {
           if (animationId !== scrollAnimationId) return;
@@ -1595,6 +1608,7 @@
             scrollFrameId = requestAnimationFrame(animateScroll);
           } else {
             scrollFrameId = null;
+            isProgrammaticPageScroll = false;
           }
         }
 
@@ -1603,7 +1617,6 @@
 
       function scrollToPosterSection(targetEl, tabBtn, block = 'start') {
         if (!targetEl) return;
-        setActiveNavTab(tabBtn);
         const rect = targetEl.getBoundingClientRect();
         const styles = window.getComputedStyle(targetEl);
         const marginTop = parseFloat(styles.scrollMarginTop) || 0;
@@ -1611,23 +1624,21 @@
         const targetY = block === 'center'
           ? window.scrollY + rect.top + rect.height / 2 + (marginBottom - marginTop) / 2 - window.innerHeight / 2
           : window.scrollY + rect.top - marginTop;
-        scrollPageTo(targetY);
+        scrollPageTo(targetY, tabBtn);
       }
 
       navTabPoster.addEventListener('click', () => {
-        setActiveNavTab(navTabPoster);
-        scrollPageTo(0);
+        scrollPageTo(0, navTabPoster);
       });
 
       openDetailsBtn.addEventListener('click', () => scrollToPosterSection(posterTimeSection, openDetailsBtn, 'center'));
       openMapNavBtn.addEventListener('click', () => scrollToPosterSection(posterMapSection, openMapNavBtn));
       scrollTopPosterBtn.addEventListener('click', () => {
-        setActiveNavTab(navTabPoster);
-        scrollPageTo(0);
+        scrollPageTo(0, navTabPoster);
       });
 
       window.addEventListener('scroll', () => {
-        if (puzzleStage !== 'open') return;
+        if (puzzleStage !== 'open' || isProgrammaticPageScroll) return;
         const midpoint = window.innerHeight / 2;
         const mapTop = posterMapSection.getBoundingClientRect().top;
         const timeTop = posterTimeSection.getBoundingClientRect().top;
