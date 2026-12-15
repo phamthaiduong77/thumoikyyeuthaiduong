@@ -821,8 +821,7 @@
 
         <div class="liquid-glass-card text-center px-3.5 py-3 rounded-2xl">
           <p class="text-xs sm:text-[13px] leading-relaxed text-slate-800 font-medium">
-            Trân trọng kính mời Quý Thầy Cô &amp; Bạn Bè đến chung vui ngày chụp kỷ yếu cùng
-            <span id="invite-inline-name" class="font-extrabold text-[#DC2626]">THÁI DƯƠNG</span>
+            Thanh xuân có những ngày nắng đẹp và sẽ càng rực rỡ hơn khi có bạn trong khung hình, vậy nên để gói ghém kỷ niệm ấy, mình cùng nhau giành chút thời gian tới lưu giữ những bức ảnh kỷ niệm này nhé!
           </p>
         </div>
 
@@ -1491,11 +1490,17 @@
         navLiquidIndicator.style.transform = `translateX(${position.x}px)`;
       }
 
+      function cancelNavIndicatorAnimation() {
+        if (navIndicatorAnimation !== null) {
+          cancelAnimationFrame(navIndicatorAnimation);
+          navIndicatorAnimation = null;
+        }
+      }
+
       function setActiveNavTab(activeBtn, animate = true, duration = 420) {
         if (!activeBtn) return;
         if (!animate && navIndicatorAnimation) {
-          navIndicatorAnimation.cancel();
-          navIndicatorAnimation = null;
+          cancelNavIndicatorAnimation();
         }
         const previousBtn = navTabs.find((btn) => btn && btn.classList.contains('is-active'));
         if (previousBtn === activeBtn) {
@@ -1504,10 +1509,7 @@
         }
 
         const start = getNavTabPosition(navLiquidIndicator);
-        if (navIndicatorAnimation) {
-          navIndicatorAnimation.cancel();
-          navIndicatorAnimation = null;
-        }
+        cancelNavIndicatorAnimation();
         setNavIndicatorPosition(start);
 
         navTabs.forEach((btn) => {
@@ -1527,34 +1529,48 @@
 
         const squeezeWidth = Math.max(20, Math.min(26, Math.round(target.width * 0.24)));
         const midpoint = (start.x + start.width / 2 + target.x + target.width / 2) / 2 - squeezeWidth / 2;
-        const animation = navLiquidIndicator.animate(
-          [
-            { transform: `translateX(${start.x}px)`, width: `${start.width}px` },
-            { transform: `translateX(${midpoint}px)`, width: `${squeezeWidth}px`, offset: 0.48 },
-            { transform: `translateX(${target.x - 3}px)`, width: `${target.width + 6}px`, offset: 0.84 },
-            { transform: `translateX(${target.x}px)`, width: `${target.width}px` }
-          ],
-          {
-            duration,
-            easing: 'cubic-bezier(0.42, 0, 0.58, 1)',
-            fill: 'forwards'
+        const startTime = performance.now();
+
+        function smoothStep(value) {
+          return (1 - Math.cos(Math.PI * value)) / 2;
+        }
+
+        function animateNavIndicator(timestamp) {
+          const rawProgress = Math.min((timestamp - startTime) / duration, 1);
+          let x;
+          let width;
+
+          if (rawProgress < 0.48) {
+            const local = smoothStep(rawProgress / 0.48);
+            x = start.x + (midpoint - start.x) * local;
+            width = start.width + (squeezeWidth - start.width) * local;
+          } else if (rawProgress < 0.84) {
+            const local = smoothStep((rawProgress - 0.48) / 0.36);
+            x = midpoint + (target.x - 3 - midpoint) * local;
+            width = squeezeWidth + (target.width + 6 - squeezeWidth) * local;
+          } else {
+            const local = smoothStep((rawProgress - 0.84) / 0.16);
+            x = target.x - 3 + (target.x - (target.x - 3)) * local;
+            width = target.width + 6 + (target.width - (target.width + 6)) * local;
           }
-        );
-        navIndicatorAnimation = animation;
-        animation.onfinish = () => {
-          setNavIndicatorPosition(target);
-          animation.cancel();
-          if (navIndicatorAnimation === animation) navIndicatorAnimation = null;
-        };
+
+          setNavIndicatorPosition({ x, width });
+
+          if (rawProgress < 1) {
+            navIndicatorAnimation = requestAnimationFrame(animateNavIndicator);
+          } else {
+            setNavIndicatorPosition(target);
+            navIndicatorAnimation = null;
+          }
+        }
+
+        navIndicatorAnimation = requestAnimationFrame(animateNavIndicator);
       }
 
       window.addEventListener('resize', () => {
         const activeBtn = navTabs.find((btn) => btn && btn.classList.contains('is-active'));
         if (!activeBtn || invitationContent.classList.contains('hidden')) return;
-        if (navIndicatorAnimation) {
-          navIndicatorAnimation.cancel();
-          navIndicatorAnimation = null;
-        }
+        cancelNavIndicatorAnimation();
         setNavIndicatorPosition(getNavTabPosition(activeBtn));
       });
 
