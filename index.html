@@ -227,6 +227,10 @@
       margin-inline: auto;
     }
 
+    .open-invitation-btn:focus {
+      outline: none;
+    }
+
     .puzzle-board-shell::after {
       content: "";
       position: absolute;
@@ -432,14 +436,7 @@
       position: relative;
       isolation: isolate;
       overflow: hidden;
-      background: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.68) 0%,
-        rgba(255, 255, 255, 0.44) 55%,
-        rgba(248, 250, 252, 0.56) 100%
-      );
-      -webkit-backdrop-filter: blur(12px) saturate(165%) brightness(1.02);
-      backdrop-filter: blur(12px) saturate(165%) brightness(1.02);
+      background: rgba(255, 255, 255, 0.96);
       border: 1.5px solid rgba(255, 255, 255, 0.92);
       box-shadow:
         0 12px 30px -6px rgba(15, 23, 42, 0.1),
@@ -453,7 +450,9 @@
       inset: 4px;
       z-index: 0;
       pointer-events: none;
-      filter: url(#nav-gooey-filter);
+      overflow: hidden;
+      border-radius: 9999px;
+      contain: paint;
     }
 
     .nav-liquid-indicator {
@@ -464,6 +463,8 @@
       width: 0;
       border-radius: 9999px;
       background: linear-gradient(110deg, #EF233C 0%, #FF3B30 68%, #FF6A35 100%);
+      backface-visibility: hidden;
+      will-change: transform, width;
     }
 
     #invitation-content {
@@ -780,19 +781,6 @@
           </svg>
         </button>
       </div>
-      <svg class="hidden" aria-hidden="true" focusable="false">
-        <defs>
-          <filter id="nav-gooey-filter" x="-35%" y="-100%" width="170%" height="300%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="6.5" result="blur" />
-            <feColorMatrix in="blur" mode="matrix" values="
-              1 0 0 0 0
-              0 1 0 0 0
-              0 0 1 0 0
-              0 0 0 22 -9" result="gooey" />
-            <feComposite in="SourceGraphic" in2="gooey" operator="atop" />
-          </filter>
-        </defs>
-      </svg>
     </nav>
 
     <!-- SINGLE UNIFIED POSTER FRAME -->
@@ -1497,6 +1485,10 @@
 
       function setActiveNavTab(activeBtn, animate = true) {
         if (!activeBtn) return;
+        if (!animate && navIndicatorAnimation) {
+          navIndicatorAnimation.cancel();
+          navIndicatorAnimation = null;
+        }
         const previousBtn = navTabs.find((btn) => btn && btn.classList.contains('is-active'));
         if (previousBtn === activeBtn) {
           if (!animate) setNavIndicatorPosition(getNavTabPosition(activeBtn));
@@ -1529,10 +1521,10 @@
         const midpoint = (start.x + start.width / 2 + target.x + target.width / 2) / 2 - squeezeWidth / 2;
         const animation = navLiquidIndicator.animate(
           [
-            { transform: `translateX(${start.x}px) scaleY(1)`, width: `${start.width}px` },
-            { transform: `translateX(${midpoint}px) scaleY(0.72)`, width: `${squeezeWidth}px`, offset: 0.48 },
-            { transform: `translateX(${target.x - 3}px) scaleY(1.06)`, width: `${target.width + 6}px`, offset: 0.84 },
-            { transform: `translateX(${target.x}px) scaleY(1)`, width: `${target.width}px` }
+            { transform: `translateX(${start.x}px)`, width: `${start.width}px` },
+            { transform: `translateX(${midpoint}px)`, width: `${squeezeWidth}px`, offset: 0.48 },
+            { transform: `translateX(${target.x - 3}px)`, width: `${target.width + 6}px`, offset: 0.84 },
+            { transform: `translateX(${target.x}px)`, width: `${target.width}px` }
           ],
           {
             duration: 720,
@@ -1543,6 +1535,7 @@
         navIndicatorAnimation = animation;
         animation.onfinish = () => {
           setNavIndicatorPosition(target);
+          animation.cancel();
           if (navIndicatorAnimation === animation) navIndicatorAnimation = null;
         };
       }
@@ -1582,11 +1575,11 @@
         const timeTop = posterTimeSection.getBoundingClientRect().top;
 
         if (mapTop <= midpoint) {
-          setActiveNavTab(openMapNavBtn);
+          setActiveNavTab(openMapNavBtn, false);
         } else if (timeTop <= midpoint) {
-          setActiveNavTab(openDetailsBtn);
+          setActiveNavTab(openDetailsBtn, false);
         } else {
-          setActiveNavTab(navTabPoster);
+          setActiveNavTab(navTabPoster, false);
         }
       }, { passive: true });
 
