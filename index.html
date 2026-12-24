@@ -1035,10 +1035,10 @@
       if ('IntersectionObserver' in window && !prefersReducedMotion) {
         const scrollRevealObserver = new IntersectionObserver((entries) => {
           entries.forEach((entry) => {
-            entry.target.classList.toggle('is-revealed', entry.isIntersecting);
+            entry.target.classList.toggle('is-revealed', entry.isIntersecting && entry.intersectionRatio >= 0.18);
           });
         }, {
-          threshold: 0.12,
+          threshold: 0.18,
           rootMargin: '0px 0px -48px 0px'
         });
 
